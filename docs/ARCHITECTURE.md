@@ -282,10 +282,8 @@ arrive per night inside `SESSION_START.config` and `RULES_UPDATE`.
 
 ## 12. Current state
 
-Phase 01 foundation, Phase 02 shared contracts, Phase 04 hybrid rule compiler,
-and Phase 05 deterministic rule evaluator are in place. See
-`docs/SHARED_CONTRACTS.md` and `src/modules/rules/`.
+Phases 01–02 and 04–06 (compiler, rules, features) are in place. See
+`docs/SHARED_CONTRACTS.md`, `src/modules/rules/`, and `src/modules/features/`.
 
 `GET /health` answers `{"status":"ok"}`. Validation, sessions, sequencer,
-ledger, features and `/decide` wiring still **throw** until their owning
-phases land.
+ledger and `/decide` wiring still **throw** until their owning phases land.

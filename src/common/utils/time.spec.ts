@@ -3,6 +3,8 @@ import {
   dhakaCalendarDate,
   dhakaHour,
   dhakaHourBucket,
+  elapsedWholeMinutes,
+  isInInclusiveWindow,
   isValidTimestamp,
   parseTimestamp,
 } from './time';
@@ -74,6 +76,24 @@ describe('time utilities', () => {
       expect(dhakaHourBucket(Date.parse('2026-12-10T16:30:00Z'))).toBe(
         '2026-12-10T22',
       );
+    });
+  });
+
+  describe('elapsedWholeMinutes', () => {
+    it('floors partial minutes', () => {
+      const from = Date.parse('2026-12-10T16:00:00Z');
+      const to = Date.parse('2026-12-10T16:01:30Z');
+      expect(elapsedWholeMinutes(from, to)).toBe(1);
+    });
+  });
+
+  describe('isInInclusiveWindow', () => {
+    it('includes both endpoints', () => {
+      const t = Date.parse('2026-12-10T17:00:00Z');
+      const start = t - 10 * 60_000;
+      expect(isInInclusiveWindow(start, t, 10)).toBe(true);
+      expect(isInInclusiveWindow(t, t, 10)).toBe(true);
+      expect(isInInclusiveWindow(start - 1, t, 10)).toBe(false);
     });
   });
 });

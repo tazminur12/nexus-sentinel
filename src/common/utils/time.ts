@@ -80,3 +80,26 @@ export function dhakaHourBucket(epochMs: number): string {
   const shifted = new Date(epochMs + DHAKA_OFFSET_MS);
   return `${shifted.toISOString().slice(0, 13)}`;
 }
+
+/**
+ * Whole minutes from `fromEpochMs` to `toEpochMs`, floored (RL §1.6).
+ * Negative when `from` is after `to`.
+ */
+export function elapsedWholeMinutes(
+  fromEpochMs: number,
+  toEpochMs: number,
+): number {
+  return Math.floor((toEpochMs - fromEpochMs) / 60_000);
+}
+
+/**
+ * Inclusive window [t − W minutes, t] on absolute instants (RL §1.6).
+ */
+export function isInInclusiveWindow(
+  pastEpochMs: number,
+  currentEpochMs: number,
+  windowMinutes: number,
+): boolean {
+  const start = currentEpochMs - windowMinutes * 60_000;
+  return pastEpochMs >= start && pastEpochMs <= currentEpochMs;
+}
