@@ -138,18 +138,24 @@ export class ApiExceptionFilter implements ExceptionFilter {
 }
 
 /**
- * Registers both NestJS global exception filtering and Fastify's raw error
- * handler so body-parsing failures (`FST_ERR_CTP_INVALID_JSON_BODY`, etc.)
- * return `400 {"error":"MALFORMED_JSON"}` instead of Fastify's default payload.
+ * Registers NestJS global exception filtering and a strict `application/json`
+ * parser so malformed or empty JSON bodies map directly to
+ * `400 {"error":"MALFORMED_JSON"}` through {@link ApiExceptionFilter}.
  */
 export function configureApiErrorHandling(app: NestFastifyApplication): void {
   app.useGlobalFilters(new ApiExceptionFilter());
 
-  app
-    .getHttpAdapter()
-    .getInstance()
-    .setErrorHandler((error, _request, reply) => {
-      const { status, body } = mapErrorToHttpResponse(error);
-      void reply.status(status).type('application/json').send(body);
-    });
+  app.useBodyParser('application/json', undefined, (_req, body, done) => {
+    const text = Buffer.isBuffer(body) ? body.toString('utf8') : String(body);
+    if (text.trim().length === 0) {
+      done(new ApiError('MALFORMED_JSON', HttpStatus.BAD_REQUEST), undefined);
+      return;
+    }
+
+    try {
+      done(null, JSON.parse(text));
+    } catch {
+      done(new ApiError('MALFORMED_JSON', HttpStatus.BAD_REQUEST), undefined);
+    }
+  });
 }

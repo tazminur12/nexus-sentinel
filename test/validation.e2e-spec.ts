@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -116,19 +117,19 @@ describe('Validation & API Error Contract (e2e)', () => {
     })
       .overrideProvider(DecideService)
       .useFactory({
-        inject: [
-          ValidationService,
-          SessionsService,
-          SequencerService,
-          LedgerService,
-        ],
-        factory: (
-          validation: ValidationService,
-          sessionsSvc: SessionsService,
-          sequencer: SequencerService,
-          ledger: LedgerService,
-        ) => ({
+        inject: [ModuleRef],
+        factory: (moduleRef: ModuleRef) => ({
           async decide(raw: unknown): Promise<HttpResult> {
+            const validation = moduleRef.get(ValidationService, {
+              strict: false,
+            });
+            const sessionsSvc = moduleRef.get(SessionsService, {
+              strict: false,
+            });
+            const sequencer = moduleRef.get(SequencerService, {
+              strict: false,
+            });
+            const ledger = moduleRef.get(LedgerService, { strict: false });
             const event = validation.validateStructure(raw);
             validation.validateContext(
               event,
@@ -188,7 +189,9 @@ describe('Validation & API Error Contract (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) {
+      await app.close();
+    }
   });
 
   it('maps Fastify malformed JSON and non-object JSON to 400 MALFORMED_JSON', async () => {
