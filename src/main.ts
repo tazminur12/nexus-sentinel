@@ -8,7 +8,7 @@ import {
 
 import { AppModule } from './app.module';
 import { AppConfig } from './config/app.config';
-import { ApiExceptionFilter } from './common/filters/api-exception.filter';
+import { configureApiErrorHandling } from './common/filters/api-exception.filter';
 
 /**
  * Boots the HTTP server.
@@ -30,7 +30,7 @@ async function bootstrap(): Promise<void> {
     throw new Error('Application configuration was not loaded');
   }
 
-  app.useGlobalFilters(new ApiExceptionFilter());
+  configureApiErrorHandling(app);
   app.enableShutdownHooks();
 
   await app.listen(config.port, config.host);
