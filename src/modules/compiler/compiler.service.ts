@@ -13,17 +13,23 @@ import {
   CompilationCache,
   type CompiledRuleBody,
 } from './cache/compilation-cache';
-import { OpenAiRuleCompiler } from './openai/openai-rule-compiler';
+import {
+  OPENAI_MIN_CALL_BUDGET_MS,
+  OpenAiRuleCompiler,
+} from './openai/openai-rule-compiler';
 import { tryDeterministicCompile } from './parse/deterministic-parser';
 import { mapPool } from './utils/map-pool';
 import { validateCompiledRuleAst } from './validate/ast-schema';
 import { validateCompiledRuleSemantics } from './validate/semantic-validate';
 
-/** Max parallel OpenAI rule compilations within one ruleset. */
-const COMPILE_CONCURRENCY = 3;
+/** Max parallel OpenAI rule compilations within one ruleset (bounded). */
+const COMPILE_CONCURRENCY = 4;
 
-/** One validation-retry against the model after a bad AST. */
+/** One validation-retry against the model after a bad AST — only if budget remains. */
 const AI_VALIDATION_RETRIES = 1;
+
+/** Minimum remaining ms required to attempt an AST repair call. */
+const MIN_BUDGET_FOR_REPAIR_MS = OPENAI_MIN_CALL_BUDGET_MS + 500;
 
 /**
  * Hybrid natural-language rule compiler (Rule Language §1).
@@ -145,8 +151,16 @@ export class CompilerService implements CompilerServiceContract {
     let lastErrors: string[] = [];
 
     for (let attempt = 0; attempt <= AI_VALIDATION_RETRIES; attempt += 1) {
-      if (deadline - Date.now() <= 0) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
         throw new Error('Deadline exceeded during OpenAI compilation');
+      }
+
+      // Repair attempt only when enough budget remains for another full call.
+      if (attempt > 0 && remaining < MIN_BUDGET_FOR_REPAIR_MS) {
+        throw new Error(
+          `AST validation failed and deadline too close for repair: ${lastErrors.join('; ')}`,
+        );
       }
 
       const raw = await this.openAiCompiler.compileText(

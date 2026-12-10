@@ -4,7 +4,14 @@
  * Respects delivery waves (including out-of-order `ooo` blocks). Compares
  * HTTP status and scored response fields only — never fails on `explanation`.
  *
- * Usage: npm run practice -- [baseUrl]
+ * Usage:
+ *   npm run practice -- [baseUrl]
+ *   npm run practice -- https://host.example --remap-session
+ *   npm run practice -- https://host.example --session-id=P-custom
+ *
+ * Remote base URLs remap session_id by default so fixture S-014 cannot collide
+ * with an in-memory production session. The on-disk Night 0 JSON is never modified.
+ *
  * Default base URL: http://127.0.0.1:3000
  */
 
@@ -16,6 +23,11 @@ import {
   compareDelivery,
   type FieldMismatch,
 } from './practice-compare';
+import {
+  generatePracticeSessionId,
+  parsePracticeArgs,
+  remapPracticeSessionIds,
+} from './practice-session';
 
 interface Delivery {
   event: Record<string, unknown>;
@@ -47,6 +59,8 @@ interface DeliveryReport {
 interface PracticeReport {
   night: string;
   baseUrl: string;
+  sessionId: string;
+  remappedSession: boolean;
   totalDeliveries: number;
   passed: number;
   failed: number;
@@ -64,9 +78,8 @@ interface PracticeReport {
 const REQUEST_TIMEOUT_MS = 8_000;
 
 async function main(): Promise<void> {
-  const baseUrl = (process.argv[2] ?? 'http://127.0.0.1:3000').replace(
-    /\/$/,
-    '',
+  const { baseUrl, remapSession, sessionId: forcedSession } = parsePracticeArgs(
+    process.argv,
   );
   const fixturePath = resolve(
     __dirname,
@@ -76,13 +89,30 @@ async function main(): Promise<void> {
     readFileSync(fixturePath, 'utf8'),
   ) as PracticeNight;
 
+  const originalSession = String(night.deliveries[0]?.event.session_id ?? '');
+  const sessionId = remapSession
+    ? forcedSession && forcedSession.length > 0
+      ? forcedSession
+      : generatePracticeSessionId()
+    : originalSession;
+
+  const deliveriesSource = remapSession
+    ? remapPracticeSessionIds(night.deliveries, sessionId)
+    : night.deliveries;
+
+  if (remapSession) {
+    console.log(
+      `session remap: ${originalSession} → ${sessionId} (fixture file unchanged)`,
+    );
+  }
+
   const health = await fetchWithTimeout(`${baseUrl}/health`, 90_000);
   if (!health.ok) {
     throw new Error(`Health check failed: HTTP ${health.status}`);
   }
 
   const bySeq = new Map(
-    night.deliveries.map((delivery) => [
+    deliveriesSource.map((delivery) => [
       Number(delivery.event.seq),
       delivery,
     ]),
@@ -188,6 +218,8 @@ async function main(): Promise<void> {
   const report: PracticeReport = {
     night: night.night,
     baseUrl,
+    sessionId,
+    remappedSession: remapSession,
     totalDeliveries: deliveries.length,
     passed,
     failed,
@@ -208,6 +240,7 @@ async function main(): Promise<void> {
 
   console.log('\n=== Night 0 practice report ===');
   console.log(`night: ${report.night}`);
+  console.log(`session: ${report.sessionId}${remapSession ? ' (remapped)' : ''}`);
   console.log(`total: ${report.totalDeliveries}`);
   console.log(`passed: ${report.passed}`);
   console.log(`failed: ${report.failed}`);

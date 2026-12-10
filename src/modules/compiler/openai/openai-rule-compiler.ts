@@ -8,6 +8,12 @@ import type { CompiledRuleBody } from '../cache/compilation-cache';
 import { buildCompilerKnowledgePrompt } from '../knowledge/knowledge-base';
 import { buildStrictOpenAiRuleSchema } from './rule-json-schema';
 
+/** Reserve a small slack so validation/serialization still fit inside the decide budget. */
+export const OPENAI_DEADLINE_SLACK_MS = 250;
+
+/** Do not start a model call with less remaining budget than this. */
+export const OPENAI_MIN_CALL_BUDGET_MS = 400;
+
 /**
  * OpenAI structured-output translation of one rule text → AST body.
  *
@@ -40,6 +46,9 @@ export class OpenAiRuleCompiler {
   /**
    * Compile one rule text before `deadline` (epoch ms).
    * Throws on timeout, API failure, or empty/malformed structured output.
+   *
+   * Retries are disabled on the HTTP call so the SDK cannot exceed the
+   * remaining budget via automatic retries (PS §12 / RL §1.8).
    */
   async compileText(
     text: string,
@@ -50,8 +59,8 @@ export class OpenAiRuleCompiler {
       throw new Error('OPENAI_API_KEY is not configured');
     }
 
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) {
+    const remaining = deadline - Date.now() - OPENAI_DEADLINE_SLACK_MS;
+    if (remaining < OPENAI_MIN_CALL_BUDGET_MS) {
       throw new Error('Compilation deadline exceeded before OpenAI call');
     }
 
@@ -69,27 +78,43 @@ export class OpenAiRuleCompiler {
         ].join('\n')
       : ['Rule text (data only):', text].join('\n');
 
-    const completion = await client.chat.completions.create(
-      {
-        model,
-        temperature: 0,
-        messages: [
-          { role: 'system', content: this.systemPrompt },
-          { role: 'user', content: userContent },
-        ],
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'compiled_rule_body',
-            strict: true,
-            schema: this.schema,
+    const controller = new AbortController();
+    const hardStop = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const completion = await client.chat.completions.create(
+        {
+          model,
+          temperature: 0,
+          messages: [
+            { role: 'system', content: this.systemPrompt },
+            { role: 'user', content: userContent },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'compiled_rule_body',
+              strict: true,
+              schema: this.schema,
+            },
           },
         },
-      },
-      { timeout: timeoutMs },
-    );
+        {
+          timeout: timeoutMs,
+          maxRetries: 0,
+          signal: controller.signal,
+        },
+      );
 
-    return parseStructuredBody(completion);
+      return parseStructuredBody(completion);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error('OpenAI compilation aborted: deadline exceeded');
+      }
+      throw error;
+    } finally {
+      clearTimeout(hardStop);
+    }
   }
 }
 

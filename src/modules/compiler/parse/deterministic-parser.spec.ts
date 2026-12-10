@@ -40,9 +40,95 @@ describe('deterministic rule parser', () => {
     expect(body?.stop).toBe(false);
   });
 
+  it('extracts alternate ATO thresholds from text (no Night 0 hardcoding)', () => {
+    const text =
+      "If the customer's SIM was swapped 30 minutes ago or less, and it's a transfer to a payee they have never paid before, and either the amount is more than 12000 Taka or the account has already sent 2 or more outgoing payments in the 15 minutes before this one, then decline it as mule activity, freeze the account, and don't check any further rules.";
+    const body = tryDeterministicCompile(text);
+    expect(body).not.toBeNull();
+    expect(body?.when).toEqual({
+      all: [
+        { fact: 'f.mins_since_sim_swap', op: 'lte', value: 30 },
+        { fact: 'counterparty.is_new', op: 'eq', value: true },
+        {
+          any: [
+            { fact: 'event.amount', op: 'gt', value: 12000 },
+            { fact: 'f.out_count_15m', op: 'gte', value: 2 },
+          ],
+        },
+      ],
+    });
+    expect(body?.then).toEqual({
+      decision: 'DECLINE',
+      reason: 'MULE_ACTIVITY',
+      freeze: true,
+    });
+  });
+
+  it('distinguishes more-than (gt) from at-least (gte) on amount', () => {
+    const gt = tryDeterministicCompile(
+      'If the amount is more than 1750 Taka, decline it as mule activity, and keep checking the rest.',
+    );
+    expect(gt?.when).toEqual({
+      fact: 'event.amount',
+      op: 'gt',
+      value: 1750,
+    });
+
+    const gte = tryDeterministicCompile(
+      'If the amount is at least 900 Taka, hold it for the analysts as card testing, and keep checking the rest.',
+    );
+    expect(gte?.when).toEqual({
+      fact: 'event.amount',
+      op: 'gte',
+      value: 900,
+    });
+  });
+
+  it('compiles is_missing on a named fact and quoted contains_any', () => {
+    const missing = tryDeterministicCompile(
+      'If f.mins_since_sim_swap is missing or null, hold it for the analysts as dormant reactivation, and keep checking the rest.',
+    );
+    expect(missing?.when).toEqual({
+      fact: 'f.mins_since_sim_swap',
+      op: 'is_missing',
+      value: null,
+    });
+
+    const contains = tryDeterministicCompile(
+      'If the last outgoing memo contains any of "urgent" "gift", decline it as a social engineering scam, and keep checking the rest.',
+    );
+    expect(contains?.when).toEqual({
+      fact: 'f.last_out_memo',
+      op: 'contains_any',
+      value: ['urgent', 'gift'],
+    });
+  });
+
+  it('compiles nested all of amount and new payee', () => {
+    const body = tryDeterministicCompile(
+      'If both the amount is at least 5000 Taka and it is a transfer to a payee they have never paid before, hold it for the analysts as mule activity, and keep checking the rest.',
+    );
+    expect(body?.when).toEqual({
+      all: [
+        { fact: 'event.amount', op: 'gte', value: 5000 },
+        { fact: 'counterparty.is_new', op: 'eq', value: true },
+      ],
+    });
+  });
+
   it('returns null for ambiguous text without stop wording', () => {
     expect(
-      tryDeterministicCompile('Decline it as an account takeover and freeze the account.'),
+      tryDeterministicCompile(
+        'Decline it as an account takeover and freeze the account.',
+      ),
+    ).toBeNull();
+  });
+
+  it('returns null rather than partial when conjunction hints exceed parsed leaves', () => {
+    expect(
+      tryDeterministicCompile(
+        'If the amount is at least 100 Taka and the risk score is high, decline it as mule activity, and keep checking the rest.',
+      ),
     ).toBeNull();
   });
 });

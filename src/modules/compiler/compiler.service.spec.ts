@@ -113,8 +113,8 @@ describe('CompilerService', () => {
 
   it('uses OpenAI when deterministic parsing cannot finish', async () => {
     openAiCompile.mockResolvedValue({
-      when: { fact: 'event.amount', op: 'gt', value: 100 },
-      then: { decision: 'APPROVE', reason: 'NONE', freeze: false },
+      when: { fact: 'f.devices_60m', op: 'gte', value: 3 },
+      then: { decision: 'HOLD', reason: 'ACCOUNT_TAKEOVER', freeze: false },
       stop: false,
     });
 
@@ -124,7 +124,7 @@ describe('CompilerService', () => {
           id: 'R-X',
           priority: 1,
           enabled: true,
-          text: 'Approve it with no fraud reason when the amount is more than 100 Taka, and keep checking the rest.',
+          text: 'If the customer used 3 or more distinct devices in the 60 minutes before this event, hold it for the analysts as an account takeover, and keep checking the rest.',
         },
       ]),
       Date.now() + 5_000,
@@ -132,11 +132,39 @@ describe('CompilerService', () => {
 
     expect(openAiCompile).toHaveBeenCalled();
     expect(compiled.rules[0].when).toEqual({
-      fact: 'event.amount',
-      op: 'gt',
-      value: 100,
+      fact: 'f.devices_60m',
+      op: 'gte',
+      value: 3,
     });
   });
+
+  it('fails compilation when the remaining deadline is too small for OpenAI', async () => {
+    openAiCompile.mockImplementation(async (_text, deadline: number) => {
+      if (deadline - Date.now() < 400) {
+        throw new Error('Compilation deadline exceeded before OpenAI call');
+      }
+      return {
+        when: { fact: 'event.amount', op: 'gt', value: 1 },
+        then: { decision: 'APPROVE', reason: 'NONE', freeze: false },
+        stop: false,
+      };
+    });
+
+    await expect(
+      service.compile(
+        baseRuleset([
+          {
+            id: 'R-LATE',
+            priority: 1,
+            enabled: true,
+            text: 'If the customer used 3 or more distinct devices in the 60 minutes before this event, hold it for the analysts as an account takeover, and keep checking the rest.',
+          },
+        ]),
+        Date.now() + 50,
+      ),
+    ).rejects.toMatchObject({ code: 'COMPILATION_FAILED' });
+  });
+
 
   it('throws COMPILATION_FAILED atomically when any rule fails', async () => {
     openAiCompile.mockRejectedValue(new Error('model down'));

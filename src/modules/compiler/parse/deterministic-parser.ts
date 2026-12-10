@@ -3,10 +3,14 @@ import type { MoneyDecision, RuleReason } from '../../../common/constants/enums'
 import type { CompiledRuleBody } from '../cache/compilation-cache';
 
 /**
- * Deterministic compilation for unambiguous rule texts.
+ * Deterministic compilation for unambiguous rule texts (RL §1.7).
  *
  * Returns null when confidence is insufficient — caller falls back to OpenAI.
- * Never invents fraud policy; only maps explicit wording conventions (RL §1.7).
+ * Never invents fraud policy; never partially keeps a condition while dropping
+ * unsupported clauses (ambiguous → null).
+ *
+ * ATO-shaped rules extract numeric thresholds from the text rather than
+ * hardcoding Night 0 constants.
  */
 
 export function tryDeterministicCompile(text: string): CompiledRuleBody | null {
@@ -65,7 +69,6 @@ function parseOutcome(text: string): {
   } else if (/no\s+fraud\s+reason/.test(lower)) {
     reason = 'NONE';
   } else if (decision !== 'APPROVE') {
-    // Fraud decision without an explicit family — not unambiguous enough.
     return null;
   }
 
@@ -74,7 +77,6 @@ function parseOutcome(text: string): {
   const stopFalse = /keep\s+checking\s+the\s+rest/.test(lower);
 
   if (stopTrue === stopFalse) {
-    // Stop must always be said (RL §1.2 / §1.7). Ambiguous → OpenAI.
     return null;
   }
 
@@ -84,12 +86,7 @@ function parseOutcome(text: string): {
   };
 }
 
-/**
- * Parse condition phrases that map 1:1 to known keywords.
- * Supports nested all/any via "both/and", "either/or", "three things".
- */
 function parseConditionTree(text: string): Condition | null {
-  // Official R-ATO-02 shape (first Night 0 wording) — structure only from conventions.
   const ato02 = tryParseAto02Family(text);
   if (ato02) {
     return ato02;
@@ -101,53 +98,92 @@ function parseConditionTree(text: string): Condition | null {
   }
 
   const leaves = collectKnownLeaves(text);
+  if (leaves.length === 0) {
+    return null;
+  }
+
   if (leaves.length === 1) {
+    if (/it is not the case that/i.test(text)) {
+      return { not: leaves[0] };
+    }
+    // Conjunction / "both" without a second parseable leaf → OpenAI (no partials).
+    if (hasUnparsedConjunction(text)) {
+      return null;
+    }
     return leaves[0];
   }
 
-  if (leaves.length > 1 && /\bboth\b|\ball of these\b|\band\b/i.test(text)) {
+  if (/\beither\b/i.test(text) && /\bor\b/i.test(text)) {
+    return { any: leaves };
+  }
+
+  if (/\bboth\b|\ball of these\b/i.test(text) || /\band\b/i.test(text)) {
     return { all: leaves };
   }
 
   return null;
 }
 
+/**
+ * ATO-02 shape: sim-swap window + new payee + (amount threshold OR recent outs).
+ * Thresholds are read from the English, not fixed to Night 0 constants.
+ */
 function tryParseAto02Family(text: string): Condition | null {
   const lower = text.toLowerCase();
   const hasSim =
-    (/(?:sim(?:\s+card)?\s+was\s+swapped|sim\s+swap\s+was|latest\s+sim\s+swap)/.test(
+    /(?:sim(?:\s+card)?\s+was\s+swapped|sim\s+swap\s+was|latest\s+sim\s+swap)/.test(
       lower,
-    ) &&
-      /\b60\b/.test(lower) &&
-      /(or less|ago or less|minutes ago or less|at most 60|no more than 60|60 minutes ago or less)/.test(
-        lower,
-      ));
+    );
   const hasNewPayee =
     /never paid before/.test(lower) ||
     /payee (?:they|this customer) has never paid/.test(lower);
-  const hasAmount =
-    /\b(?:at least\s+)?50000\b/.test(lower) ||
-    /\b50000\b(?:\s+taka)?\s+or\s+more/.test(lower);
-  const hasOut =
-    /outgoing payment/.test(lower) &&
-    /\b10\b/.test(lower) &&
-    (/\bat least\s+1\b/.test(lower) ||
-      /\b1\s+or\s+more\b/.test(lower) ||
-      /\balready\s+(?:sent|made)\s+1\b/.test(lower));
+  const hasOutPhrase = /outgoing payment/.test(lower);
 
-  if (!(hasSim && hasNewPayee && hasAmount && hasOut)) {
+  if (!(hasSim && hasNewPayee && hasOutPhrase)) {
     return null;
   }
 
-  // Matches RL §1.7 official compiled example for R-ATO-02.
+  const simMinutes = extractFirstInt(
+    lower,
+    /(?:sim[^\d]{0,40}?|swap[^\d]{0,40}?)(\d+)\s*minutes?(?:\s+ago)?(?:\s+or\s+less)?|(?:at\s+most|no\s+more\s+than)\s+(\d+)\s*minutes?/,
+  );
+  const amount = extractAmountThreshold(lower);
+  const outWindow = extractFirstInt(
+    lower,
+    /in\s+the\s+(\d+)\s+minutes?\s+before/,
+  );
+  // Prefer counts tied to "outgoing" so amount thresholds are not mistaken.
+  const outCount = extractFirstInt(
+    lower,
+    /(\d+)\s+or\s+more\s+outgoing|already\s+(?:sent|made)\s+(?:at\s+least\s+)?(\d+)\s+outgoing|at\s+least\s+(\d+)\s+outgoing/,
+  );
+
+  if (
+    simMinutes === null ||
+    amount === null ||
+    outWindow === null ||
+    outCount === null
+  ) {
+    return null;
+  }
+
+  if (![10, 15, 20, 25, 30].includes(outWindow)) {
+    // Only official out_count_{N}m windows — otherwise OpenAI.
+    return null;
+  }
+
   return {
     all: [
-      { fact: 'f.mins_since_sim_swap', op: 'lte', value: 60 },
+      { fact: 'f.mins_since_sim_swap', op: 'lte', value: simMinutes },
       { fact: 'counterparty.is_new', op: 'eq', value: true },
       {
         any: [
-          { fact: 'event.amount', op: 'gte', value: 50000 },
-          { fact: 'f.out_count_10m', op: 'gte', value: 1 },
+          { fact: 'event.amount', op: amount.op, value: amount.value },
+          {
+            fact: `f.out_count_${outWindow}m`,
+            op: 'gte',
+            value: outCount,
+          },
         ],
       },
     ],
@@ -155,53 +191,169 @@ function tryParseAto02Family(text: string): Condition | null {
 }
 
 function tryParseAto03Family(text: string): Condition | null {
-  const lower = text.toLowerCase();
-  const hasFails =
-    /failed to log in/.test(lower) &&
-    /\b2\b/.test(lower) &&
-    /\b45\b/.test(lower);
-  const hasSim =
-    /(?:sim(?:\s+card)?\s+was\s+swapped|sim\s+swap)/.test(lower) &&
-    /\b60\b/.test(lower);
+  const normalized = text.toLowerCase();
+  if (!/failed to log in/.test(normalized)) {
+    return null;
+  }
+  if (!/(?:sim(?:\s+card)?\s+was\s+swapped|sim\s+swap)/.test(normalized)) {
+    return null;
+  }
 
-  if (!(hasFails && hasSim)) {
+  const failCount = extractFirstInt(
+    normalized,
+    /failed to log in\s+(\d+)\s+or\s+more|failed to log in\s+(\d+)\s+times/,
+  );
+  const failWindow = extractFirstInt(
+    normalized,
+    /in the\s+(\d+)\s+minutes?\s+before/,
+  );
+  const simMinutes = extractFirstInt(
+    normalized,
+    /(?:sim[^\d]{0,40}?|swap[^\d]{0,40}?)(\d+)\s*minutes?(?:\s+ago)?(?:\s+or\s+less)?|(?:at\s+most|no\s+more\s+than)\s+(\d+)\s*minutes?/,
+  );
+
+  if (failCount === null || failWindow === null || simMinutes === null) {
+    return null;
+  }
+
+  if (![20, 30, 45, 60].includes(failWindow)) {
     return null;
   }
 
   return {
     all: [
-      { fact: 'f.failed_logins_45m', op: 'gte', value: 2 },
-      { fact: 'f.mins_since_sim_swap', op: 'lte', value: 60 },
+      {
+        fact: `f.failed_logins_${failWindow}m`,
+        op: 'gte',
+        value: failCount,
+      },
+      { fact: 'f.mins_since_sim_swap', op: 'lte', value: simMinutes },
     ],
   };
 }
 
 function collectKnownLeaves(text: string): Condition[] {
   const leaves: Condition[] = [];
-  const lower = text.toLowerCase();
 
+  // Inclusive / exclusive amount comparisons (RL §1.7).
+  pushLeaf(leaves, true, () => {
+    const moreThan = text.match(
+      /amount is more than (\d+)(?:\s*taka)?/i,
+    );
+    if (moreThan) {
+      return leaf('event.amount', 'gt', Number(moreThan[1]));
+    }
+    const lessThan = text.match(
+      /amount is less than (\d+)(?:\s*taka)?/i,
+    );
+    if (lessThan) {
+      return leaf('event.amount', 'lt', Number(lessThan[1]));
+    }
+    const atLeast = text.match(
+      /amount is at least (\d+)(?:\s*taka)?/i,
+    );
+    if (atLeast) {
+      return leaf('event.amount', 'gte', Number(atLeast[1]));
+    }
+    const orMore = text.match(
+      /amount is (\d+)(?:\s*taka)?\s+or more/i,
+    );
+    if (orMore) {
+      return leaf('event.amount', 'gte', Number(orMore[1]));
+    }
+    const noMore = text.match(
+      /amount is (?:no more than|at most) (\d+)(?:\s*taka)?/i,
+    );
+    if (noMore) {
+      return leaf('event.amount', 'lte', Number(noMore[1]));
+    }
+    const orLess = text.match(
+      /amount is (\d+)(?:\s*taka)?\s+or less/i,
+    );
+    if (orLess) {
+      return leaf('event.amount', 'lte', Number(orLess[1]));
+    }
+    return null;
+  });
+
+  // Explicit keyword is_missing (including dotted f.* / counterparty.*).
+  pushLeaf(leaves, /missing or null/i.test(text), () => {
+    const named = text.match(
+      /\b((?:f\.|counterparty\.|account\.|txn\.|event\.)[a-z0-9_.]+)\s+is\s+missing or null/i,
+    );
+    if (!named) {
+      return null;
+    }
+    return leaf(named[1], 'is_missing', null);
+  });
+
+  // counterparty.is_new equality.
   pushLeaf(
     leaves,
-    /amount is (?:at least |(?:(\d+) taka or more))/.test(lower) ||
-      /amount is (\d+) taka or more/.test(lower),
-    () => {
-      const match = text.match(/amount is (?:at least )?(\d+)/i);
-      if (!match) {
-        return null;
-      }
-      return leaf('event.amount', 'gte', Number(match[1]));
-    },
+    /never paid before|payee (?:they|this customer) has never paid/i.test(
+      text,
+    ),
+    () => leaf('counterparty.is_new', 'eq', true),
   );
 
-  if (/missing or null/i.test(text)) {
-    // Too ambiguous without a named fact — skip.
-  }
-
-  if (/it is not the case that/i.test(text) && leaves.length === 1) {
-    return [{ not: leaves[0] }];
-  }
+  // Quoted contains_any on last outgoing memo / last memo.
+  pushLeaf(leaves, /contains any of/i.test(text), () => {
+    const quotes = [...text.matchAll(/"([^"]*)"/g)].map((match) => match[1]);
+    if (quotes.length === 0) {
+      return null;
+    }
+    const fact = /last outgoing memo/i.test(text)
+      ? 'f.last_out_memo'
+      : /last memo/i.test(text)
+        ? 'f.last_memo'
+        : null;
+    if (!fact) {
+      return null;
+    }
+    return leaf(fact, 'contains_any', quotes);
+  });
 
   return leaves;
+}
+
+function extractAmountThreshold(
+  lower: string,
+): { op: RuleOperator; value: number } | null {
+  const moreThan = lower.match(/amount is more than (\d+)/);
+  if (moreThan) {
+    return { op: 'gt', value: Number(moreThan[1]) };
+  }
+  const atLeast = lower.match(/amount is at least (\d+)/);
+  if (atLeast) {
+    return { op: 'gte', value: Number(atLeast[1]) };
+  }
+  const orMore = lower.match(/amount is (\d+)(?:\s*taka)?\s+or more/);
+  if (orMore) {
+    return { op: 'gte', value: Number(orMore[1]) };
+  }
+  return null;
+}
+
+function extractFirstInt(text: string, pattern: RegExp): number | null {
+  const match = text.match(pattern);
+  if (!match) {
+    return null;
+  }
+  for (let index = 1; index < match.length; index += 1) {
+    if (match[index] !== undefined) {
+      return Number(match[index]);
+    }
+  }
+  return null;
+}
+
+/** True when condition text still contains and/both/either after stripping the outcome. */
+function hasUnparsedConjunction(text: string): boolean {
+  const conditionRegion = text
+    .replace(/\b(?:then\s+)?(?:decline|hold|approve)\b[\s\S]*$/i, '')
+    .replace(/\b(?:and\s+)?(?:don['’]t check|keep checking)\b[\s\S]*$/i, '');
+  return /\b(?:both|all of these|either)\b/i.test(conditionRegion) ||
+    /\band\b/i.test(conditionRegion);
 }
 
 function pushLeaf(

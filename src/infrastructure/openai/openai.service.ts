@@ -44,11 +44,13 @@ export class OpenAiService implements OnModuleInit {
 
     const config = this.config;
 
+    // maxRetries: 0 — per-call deadline control lives on compile requests;
+    // automatic SDK retries must not overrun the 8s decide budget (PS §12).
     this.client = new OpenAI({
       apiKey: config.openaiApiKey,
       organization: config.openaiOrganization || undefined,
       timeout: config.openaiTimeoutMs,
-      maxRetries: config.openaiMaxRetries,
+      maxRetries: 0,
     });
 
     this.logger.log(`OpenAI client ready (model: ${config.openaiModel})`);

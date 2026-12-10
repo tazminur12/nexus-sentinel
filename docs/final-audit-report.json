@@ -1,0 +1,97 @@
+{
+  "phase": 13,
+  "project": "nexus-sentinel",
+  "team": "Nexus-Aura",
+  "auditedAt": "2026-12-10T20:30:00+06:00",
+  "readiness": "READY_WITH_DOCUMENTED_LIMITATIONS",
+  "officialScoreClaimed": false,
+  "sources": {
+    "problemStatement": "reference/Night_Watch_Problem_Statement.pdf",
+    "ruleLanguage": "reference/Night_Watch_Rule_Language.pdf",
+    "night0": "reference/Night_Watch_Night_0.json",
+    "pdfExtraction": "pypdf (pdftotext unavailable)"
+  },
+  "commits": {
+    "repoTip": "931b73fc64514093421e8984a322017677e2a8cc",
+    "runtimePinned": "95586cd8d32ef59818817ccc5711ae90548c1698",
+    "runtimeMatchesTip": false,
+    "tipIsDocsOnlyRelativeToRuntime": true
+  },
+  "production": {
+    "baseUrl": "https://nexus-sentinel-api-production.up.railway.app",
+    "healthStatus": 200,
+    "healthBody": { "status": "ok" },
+    "uniqueSessionStartStatus": 200,
+    "replicas": 1,
+    "region": "ams",
+    "domainTargetPort": 8080,
+    "fullNight0ReRunThisAudit": false,
+    "fullNight0ReRunReason": "Fixture session_id S-014 already used on in-memory production; collision risk"
+  },
+  "gatesExecutedThisAudit": {
+    "build": { "exitCode": 0 },
+    "lint": { "exitCode": 0 },
+    "unit": { "exitCode": 0, "suites": 22, "tests": 199 },
+    "e2e": { "exitCode": 0, "suites": 4, "tests": 16 },
+    "practiceLocal": { "exitCode": 0, "passed": 7, "failed": 0, "timeouts": 0 },
+    "liveOpenAi": { "includedInUnit": true, "latenciesMsSample": [3990, 4051] }
+  },
+  "coverage": {
+    "eventTypes": 15,
+    "builtins": 8,
+    "historicalFeatures": 49,
+    "scoringWeightsVerified": {
+      "facts_features": 18,
+      "rule_engine": 14,
+      "concurrency": 12,
+      "out_of_order": 12,
+      "consequences": 12,
+      "ledger": 10,
+      "idempotency": 9,
+      "validation": 7,
+      "isolation": 6
+    }
+  },
+  "findings": {
+    "P0": [
+      {
+        "id": "P0-SEC-1",
+        "title": "OpenAI key exposure risk from prior agent context",
+        "requiresHumanAction": true,
+        "autoFixed": false
+      }
+    ],
+    "P1": [
+      { "id": "P1-AGG-1", "title": "Multi-match decision aggregation not specified in PDFs" },
+      { "id": "P1-GAP-1", "title": "Gap timer reset semantics team-documented" },
+      { "id": "P1-AI-LAT-1", "title": "Novel-rule compile latency can exceed 8s budget" },
+      { "id": "P1-AI-DET-1", "title": "Deterministic parser is family/heuristic not full grammar" },
+      { "id": "P1-PROD-SID-1", "title": "Night 0 session S-014 unsafe to reuse on production" }
+    ],
+    "P2": [
+      { "id": "P2-OBS-1", "title": "Unused @nestjs/observe dependency" },
+      { "id": "P2-PORT-1", "title": "Dockerfile PORT default vs Railway 8080" },
+      { "id": "P2-BENCH-1", "title": "Bench memory is client-side" },
+      { "id": "P2-REPORT-1", "title": "Practice runner overwrites report JSON" }
+    ],
+    "P3": [
+      { "id": "P3-DOC-1", "title": "Historical README drift" },
+      { "id": "P3-PDFTOOL-1", "title": "pdftotext missing on audit host" }
+    ]
+  },
+  "ambiguities": [
+    {
+      "id": "A1",
+      "topic": "multi_match_decision",
+      "implemented": "DECLINE > HOLD > APPROVE; reasons evaluation-order deduped; freeze if final DECLINE and any DECLINE freeze"
+    },
+    {
+      "id": "A2",
+      "topic": "gap_timer_reset",
+      "implemented": "timer starts when future seq buffered; not reset by further futures; abandon all missing before lowest buffered"
+    }
+  ],
+  "pushed": false,
+  "redeployed": false,
+  "credentialsRotated": false
+}
