@@ -282,10 +282,11 @@ arrive per night inside `SESSION_START.config` and `RULES_UPDATE`.
 
 ## 12. Current state
 
-Phase 01 foundation and Phase 02 shared contracts are in place. See
-`docs/SHARED_CONTRACTS.md` for the type and service handshake.
+Phase 01 foundation, Phase 02 shared contracts, and Phase 04 hybrid rule
+compiler are in place. See `docs/SHARED_CONTRACTS.md` for the handshake and
+`src/modules/compiler/` for the knowledge registry + OpenAI structured AST
+pipeline.
 
-`GET /health` answers `{"status":"ok"}`. Capability services implement the
-shared interfaces but still **throw** until their owning phases land. A
-half-built rule engine that quietly returns `APPROVE` would look like success
-and score zero; an explicit failure is honest and obvious.
+`GET /health` answers `{"status":"ok"}`. Validation, sessions, sequencer,
+ledger, features, rules evaluation and `/decide` wiring still **throw** until
+their owning phases land.
