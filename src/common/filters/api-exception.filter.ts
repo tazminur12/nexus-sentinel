@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
-import { ErrorCode, ErrorResponse } from '../types/event.types';
+import type { ErrorCode, ErrorResponse } from '../types/response.types';
 
 /**
  * A failure the grader grades on.

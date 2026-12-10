@@ -1,26 +1,22 @@
 import { Injectable } from '@nestjs/common';
 
+import type { FeaturesServiceContract } from '../../common/contracts';
+import type { Event } from '../../common/types/event.types';
+import type { FactMap } from '../../common/types/rule.types';
+import type { SessionSnapshot } from '../../common/types/session.types';
+
 /**
- * Feature computation.
+ * Feature / built-in fact resolution (Rule Language §1.5–§1.6, §2).
  *
- * Every `f.<name>` keyword of the table (Night Watch Rule Language §2) is
- * computed from the night's history. Two rules shape the whole module:
- *
- * - a feature only sees events that were valid and already processed, in seq
- *   order, whatever decision they got;
- * - a feature is only computed for events that reach the rule engine
- *   (Problem Statement §10.2, step 4).
- *
- * Phase 01 prepares the seam only — no feature is computed yet.
+ * Read-only against the session snapshot. Unknown keywords resolve to null.
  */
 @Injectable()
-export class FeaturesService {
-  /**
-   * Computes the features read by the live ruleset.
-   *
-   * Throws until the feature layer lands in Phase 02.
-   */
-  compute(_event: unknown): never {
-    throw new Error('Feature computation is not implemented yet (Phase 02).');
+export class FeaturesService implements FeaturesServiceContract {
+  resolve(
+    _event: Event,
+    _snapshot: SessionSnapshot,
+    _requestedFacts: readonly string[],
+  ): FactMap {
+    throw new Error('Feature resolution is not implemented yet (Phase 06).');
   }
 }

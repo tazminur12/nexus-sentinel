@@ -1,77 +1,58 @@
-import { Injectable } from '@nestjs/common';
-
-import type { RawEvent } from '../../common/types/event.types';
-import { payloadHash } from '../../common/utils/hash';
+import type { SessionConfig } from '../../common/types/event.types';
+import type { SessionSnapshot, SessionState } from '../../common/types/session.types';
 
 /**
- * A stored response, keyed by the seq it answers.
+ * Factory helpers for session-local in-memory state.
  *
- * The grader re-delivers events (§6: "the same event may reach you more than
- * once"), and a duplicate must repeat the answer given the first time —
- * even if the rules changed in between.
+ * One {@link SessionState} is one simulated night. Nights are fully isolated
+ * (Problem Statement §5). The registry lives in {@link StorageService}.
  */
-export interface StoredResponse {
-  /** HTTP status of the original answer. */
-  status: number;
-  /** The original response body. */
-  body: unknown;
-  /** Hash of the payload that produced this answer. */
-  payloadHash: string;
+
+/** Build opening account balances and empty night structures from config. */
+export function createSessionState(
+  sessionId: string,
+  config: SessionConfig,
+): SessionState {
+  const accounts = new Map(
+    config.accounts.map((account) => [
+      account.account_id,
+      {
+        account_id: account.account_id,
+        customer_id: account.customer_id,
+        balance: account.balance,
+        frozen: false,
+      },
+    ]),
+  );
+
+  return {
+    session_id: sessionId,
+    config,
+    accounts,
+    compiled_rules: null,
+    history: [],
+    next_expected_seq: 1,
+    abandoned_seqs: new Set(),
+    responses: new Map(),
+    pending: new Map(),
+    holds: new Map(),
+    hold_counts: new Map(),
+    fraud_payees: new Set(),
+    ended: false,
+  };
 }
 
-/** A seq the night has already given up on. */
-export interface SeqRecord {
-  hash: string;
-  response: StoredResponse;
-}
-
-/**
- * In-memory store of one simulated night.
- *
- * One session is one night; nights are fully isolated and nothing carries
- * over between them (Problem Statement §5). Phase 01 only needs the shape of
- * the store — the sequencer, ledger and session modules fill it in later.
- */
-@Injectable()
-export class SessionStore {
-  /** Responses already given, by seq. */
-  readonly responses = new Map<number, StoredResponse>();
-
-  /** Payloads already seen, by seq, to detect `PAYLOAD_MISMATCH`. */
-  readonly seenPayloads = new Map<number, string>();
-
-  /** Seqs the night has already given up on, to detect `STALE_SEQ`. */
-  readonly abandonedSeqs = new Set<number>();
-
-  /** The event history of the night, in seq order. */
-  readonly history: RawEvent[] = [];
-
-  /** The seq the night is currently waiting on. */
-  nextExpectedSeq = 1;
-
-  /** Returns the stored answer for `seq`, if there is one. */
-  getResponse(seq: number): StoredResponse | undefined {
-    return this.responses.get(seq);
-  }
-
-  /** Stores the answer for `seq` together with the payload that produced it. */
-  putResponse(seq: number, event: RawEvent, status: number, body: unknown): void {
-    const hash = payloadHash(event);
-    this.responses.set(seq, { status, body, payloadHash: hash });
-    this.seenPayloads.set(seq, hash);
-  }
-
-  /** The hash recorded for `seq`, if the seq was ever seen. */
-  getPayloadHash(seq: number): string | undefined {
-    return this.seenPayloads.get(seq);
-  }
-
-  /** Forgets everything about this night. */
-  reset(): void {
-    this.responses.clear();
-    this.seenPayloads.clear();
-    this.abandonedSeqs.clear();
-    this.history.length = 0;
-    this.nextExpectedSeq = 1;
-  }
+/** Read-only view for features and rules. Shares underlying collections. */
+export function toSessionSnapshot(state: SessionState): SessionSnapshot {
+  return {
+    session_id: state.session_id,
+    config: state.config,
+    accounts: state.accounts,
+    compiled_rules: state.compiled_rules,
+    history: state.history,
+    holds: state.holds,
+    fraud_payees: state.fraud_payees,
+    next_expected_seq: state.next_expected_seq,
+    ended: state.ended,
+  };
 }
