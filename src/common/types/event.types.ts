@@ -1,21 +1,35 @@
-import type { Decision, EntryMode, Rail, ReasonCode, RuleReason, Verdict } from '../constants/enums';
+import type {
+  AgeBand,
+  CustomerSegment,
+  EntryMode,
+  Rail,
+  Verdict,
+} from '../constants/enums';
+import type { EventType } from '../constants/event-types';
+import type { RawRuleset } from './rule.types';
 
 /**
- * Core domain types for the Night Watch API.
+ * Request-side domain types for the Night Watch API.
  *
- * Field shapes follow Night Watch Problem Statement §7. Blocks that the spec
- * marks optional are optional here too.
+ * Field names, optionality and enum values follow Problem Statement §7.
+ * Amounts, balances and other monetary integers are whole Taka and may
+ * exceed 32 bits; they are represented as JavaScript `number` (JSON integer
+ * / IEEE double, safe through 2^53 − 1). Do not use bitwise operators on them.
  */
 
 /** A timestamp as sent by the grader: `YYYY-MM-DDTHH:MM:SS+06:00`. */
 export type Timestamp = string;
 
+/** A calendar date as sent on `counterparty.first_seen`: `YYYY-MM-DD`. */
+export type CalendarDate = string;
+
 export interface CustomerBlock {
   id: string;
-  segment: string;
-  age_band: string;
+  segment: CustomerSegment;
+  age_band: AgeBand;
   account_age_days: number;
   last_active_days: number;
+  /** Average monthly outgoing amount in Taka. May be 0. */
   avg_monthly_out: number;
   home_geo: string;
 }
@@ -24,8 +38,11 @@ export interface CounterpartyBlock {
   account_id: string;
   bank: string;
   name: string;
-  /** `YYYY-MM-DD`, or null when the customer never paid this payee. */
-  first_seen: string | null;
+  /**
+   * Date this customer first paid this payee, or null if never.
+   * The key itself is required (PS §7.6).
+   */
+  first_seen: CalendarDate | null;
 }
 
 export interface BeneficiaryBlock {
@@ -44,106 +61,185 @@ export interface MerchantBlock {
 export interface AccountConfig {
   account_id: string;
   customer_id: string;
+  /** Opening balance in whole Taka. */
   balance: number;
 }
 
-/** The night-wide configuration carried by `SESSION_START`. */
+/** Night-wide configuration carried by `SESSION_START` (PS §7.7). */
 export interface SessionConfig {
   night_start: Timestamp;
   night_end: Timestamp;
   hold_capacity_per_hour: number;
-  /** Session-specific; never hardcoded. */
+  /** Session-specific gap wait; never hardcoded. */
   gap_timeout_ms: number;
   accounts: AccountConfig[];
+  /** Ruleset in force from the start of the night (Rule Language §1). */
+  rules: RawRuleset;
 }
 
-/** A rule as it arrives: only metadata is JSON, the rule itself is English. */
-export interface RawRule {
-  id: string;
-  priority: number;
-  enabled: boolean;
-  text: string;
-}
-
-export interface RawRuleset {
-  version: string;
-  default: { decision: Decision; reason: RuleReason };
-  rules: RawRule[];
-}
-
-/** The event envelope plus the fields of its type. */
-export interface RawEvent {
+/** Envelope fields present on every event (PS §7.2). */
+export interface EventEnvelope {
   session_id: string;
   seq: number;
-  /**
-   * The event type. Kept as a plain string because an unknown type is a
-   * `400 UNKNOWN_TYPE` at validation time, not a type error.
-   */
-  type: string;
   ts: Timestamp;
   received_at: Timestamp;
-  customer?: CustomerBlock;
-  account_id?: string;
-  amount?: number;
-  rail?: Rail;
-  device_id?: string;
-  geo?: string;
-  counterparty?: CounterpartyBlock;
-  merchant?: MerchantBlock;
-  beneficiary?: BeneficiaryBlock;
-  config?: SessionConfig;
-  rules?: RawRuleset;
-  memo?: string | null;
-  agent_id?: string;
-  card_id?: string;
-  entry_mode?: EntryMode;
-  biller_category?: string;
-  source?: string;
-  source_country?: string;
-  success?: boolean;
-  old_device_id?: string;
-  new_device_id?: string;
-  method?: string;
-  ref_seq?: number;
-  verdict?: Verdict;
-  [key: string]: unknown;
 }
 
-export interface Action {
-  type: 'FREEZE';
+export interface SessionStartEvent extends EventEnvelope {
+  type: 'SESSION_START';
+  config: SessionConfig;
+}
+
+export interface SessionEndEvent extends EventEnvelope {
+  type: 'SESSION_END';
+}
+
+export interface RulesUpdateEvent extends EventEnvelope {
+  type: 'RULES_UPDATE';
+  rules: RawRuleset;
+}
+
+export interface LoginEvent extends EventEnvelope {
+  type: 'LOGIN';
+  customer: CustomerBlock;
+  device_id: string;
+  geo: string;
+  success: boolean;
+}
+
+export interface DeviceChangeEvent extends EventEnvelope {
+  type: 'DEVICE_CHANGE';
+  customer: CustomerBlock;
+  old_device_id: string;
+  new_device_id: string;
+}
+
+export interface SimSwapEvent extends EventEnvelope {
+  type: 'SIM_SWAP';
+  customer: CustomerBlock;
+}
+
+export interface PasswordResetEvent extends EventEnvelope {
+  type: 'PASSWORD_RESET';
+  customer: CustomerBlock;
+  device_id: string;
+  method: string;
+}
+
+export interface BeneficiaryAddEvent extends EventEnvelope {
+  type: 'BENEFICIARY_ADD';
+  customer: CustomerBlock;
+  beneficiary: BeneficiaryBlock;
+}
+
+export interface TransferEvent extends EventEnvelope {
+  type: 'TRANSFER';
+  customer: CustomerBlock;
   account_id: string;
+  amount: number;
+  rail: Rail;
+  device_id: string;
+  geo: string;
+  counterparty: CounterpartyBlock;
+  /** Optional; may be absent or null (PS §7.3). */
+  memo?: string | null;
 }
 
-/** The response body of a successful `/decide` call (§8.1). */
-export interface DecideResponse {
-  decision: Decision;
-  reason_codes: ReasonCode[];
-  matched_rules: string[];
-  actions: Action[];
-  /** Money events only. */
-  balance_after?: number | null;
-  /** Facts read by the live rules. */
-  facts?: Record<string, unknown>;
-  /** Money events only. */
-  explanation?: string;
+export interface MfsCashoutEvent extends EventEnvelope {
+  type: 'MFS_CASHOUT';
+  customer: CustomerBlock;
+  account_id: string;
+  amount: number;
+  agent_id: string;
+  geo: string;
+  memo?: string | null;
 }
 
-/** The body of an error response (§8.4). */
-export interface ErrorResponse {
-  error: string;
+export interface CardTxnEvent extends EventEnvelope {
+  type: 'CARD_TXN';
+  customer: CustomerBlock;
+  account_id: string;
+  amount: number;
+  card_id: string;
+  merchant: MerchantBlock;
+  entry_mode: EntryMode;
 }
 
-/** Error codes the grader grades on (§8.4). */
-export const ERROR_CODES = [
-  'MALFORMED_JSON',
-  'MISSING_FIELD',
-  'INVALID_FIELD',
-  'UNKNOWN_TYPE',
-  'UNKNOWN_SESSION',
-  'UNKNOWN_ACCOUNT',
-  'PAYLOAD_MISMATCH',
-  'STALE_SEQ',
-  'COMPILATION_FAILED',
-] as const;
+export interface BillPayEvent extends EventEnvelope {
+  type: 'BILL_PAY';
+  customer: CustomerBlock;
+  account_id: string;
+  amount: number;
+  biller_category: string;
+}
 
-export type ErrorCode = (typeof ERROR_CODES)[number];
+export interface SalaryCreditEvent extends EventEnvelope {
+  type: 'SALARY_CREDIT';
+  customer: CustomerBlock;
+  account_id: string;
+  amount: number;
+  source: string;
+}
+
+export interface RemittanceInEvent extends EventEnvelope {
+  type: 'REMITTANCE_IN';
+  customer: CustomerBlock;
+  account_id: string;
+  amount: number;
+  source_country: string;
+}
+
+export interface AnalystVerdictEvent extends EventEnvelope {
+  type: 'ANALYST_VERDICT';
+  ref_seq: number;
+  verdict: Verdict;
+}
+
+/** Validated event: closed discriminated union over official `type` values. */
+export type Event =
+  | SessionStartEvent
+  | SessionEndEvent
+  | RulesUpdateEvent
+  | LoginEvent
+  | DeviceChangeEvent
+  | SimSwapEvent
+  | PasswordResetEvent
+  | BeneficiaryAddEvent
+  | TransferEvent
+  | MfsCashoutEvent
+  | CardTxnEvent
+  | BillPayEvent
+  | SalaryCreditEvent
+  | RemittanceInEvent
+  | AnalystVerdictEvent;
+
+export type MoneyInEvent = SalaryCreditEvent | RemittanceInEvent;
+export type MoneyOutEvent =
+  | TransferEvent
+  | MfsCashoutEvent
+  | CardTxnEvent
+  | BillPayEvent;
+export type MoneyEvent = MoneyInEvent | MoneyOutEvent;
+
+export type MoneyInType = MoneyInEvent['type'];
+export type MoneyOutType = MoneyOutEvent['type'];
+
+export function isMoneyInEvent(event: Event): event is MoneyInEvent {
+  return event.type === 'SALARY_CREDIT' || event.type === 'REMITTANCE_IN';
+}
+
+export function isMoneyOutEvent(event: Event): event is MoneyOutEvent {
+  return (
+    event.type === 'TRANSFER' ||
+    event.type === 'MFS_CASHOUT' ||
+    event.type === 'CARD_TXN' ||
+    event.type === 'BILL_PAY'
+  );
+}
+
+export function isMoneyEvent(event: Event): event is MoneyEvent {
+  return isMoneyInEvent(event) || isMoneyOutEvent(event);
+}
+
+/** Narrow an already-validated event by its `type` literal. */
+export type EventOfType<T extends EventType> = Extract<Event, { type: T }>;

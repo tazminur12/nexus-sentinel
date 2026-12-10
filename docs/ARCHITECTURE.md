@@ -282,12 +282,10 @@ arrive per night inside `SESSION_START.config` and `RULES_UPDATE`.
 
 ## 12. Current state
 
-Phase 01 is implemented: the project builds, lints clean, the unit and e2e
-suites pass, and `GET /health` answers `{"status":"ok"}` over HTTP 200 on
-`0.0.0.0`.
+Phase 01 foundation and Phase 02 shared contracts are in place. See
+`docs/SHARED_CONTRACTS.md` for the type and service handshake.
 
-The Phase 02 seams — validation, sessions, sequencer, ledger, features, rules
-and compiler — are deliberately **throwing** rather than returning a
-plausible-looking answer. A half-built rule engine that quietly returns
-`APPROVE` would look like success and score zero; an explicit failure is
-honest and obvious.
+`GET /health` answers `{"status":"ok"}`. Capability services implement the
+shared interfaces but still **throw** until their owning phases land. A
+half-built rule engine that quietly returns `APPROVE` would look like success
+and score zero; an explicit failure is honest and obvious.

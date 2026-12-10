@@ -1,12 +1,15 @@
 /**
- * Decisions, reason codes and pipeline error codes.
+ * Decisions, reason codes and pipeline enumerations.
  *
- * Sources: Night Watch Problem Statement §8.1 (decisions), §8.3 (reason
- * codes), §8.4 (error codes).
+ * Sources: Night Watch Problem Statement §7.4–§7.5, §8.1, §8.3, §8.4.
  */
 
 export const DECISIONS = ['APPROVE', 'HOLD', 'DECLINE', 'ACK'] as const;
 export type Decision = (typeof DECISIONS)[number];
+
+/** Money-pipeline decisions only (never ACK). */
+export const MONEY_DECISIONS = ['APPROVE', 'HOLD', 'DECLINE'] as const;
+export type MoneyDecision = (typeof MONEY_DECISIONS)[number];
 
 /** Fraud families a rule may report. */
 export const FRAUD_REASONS = [
@@ -18,7 +21,7 @@ export const FRAUD_REASONS = [
 ] as const;
 export type FraudReason = (typeof FRAUD_REASONS)[number];
 
-/** `NONE` plus the fraud families: what `then.reason` may hold. */
+/** `NONE` plus the fraud families: what `then.reason` / ruleset default may hold. */
 export const RULE_REASONS = ['NONE', ...FRAUD_REASONS] as const;
 export type RuleReason = (typeof RULE_REASONS)[number];
 
@@ -45,3 +48,19 @@ export type EntryMode = (typeof ENTRY_MODES)[number];
 
 export const VERDICTS = ['FRAUD', 'LEGIT'] as const;
 export type Verdict = (typeof VERDICTS)[number];
+
+export const CUSTOMER_SEGMENTS = [
+  'STUDENT',
+  'SALARIED',
+  'BUSINESS',
+  'ELDERLY',
+  'EXPAT_FAMILY',
+  'GENERAL',
+] as const;
+export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];
+
+export const AGE_BANDS = ['18-25', '26-35', '36-45', '46-59', '60+'] as const;
+export type AgeBand = (typeof AGE_BANDS)[number];
+
+export const HOLD_STATUSES = ['OPEN', 'CAPTURED', 'RELEASED'] as const;
+export type HoldStatus = (typeof HOLD_STATUSES)[number];

@@ -1,46 +1,39 @@
 import { Injectable } from '@nestjs/common';
 
-import { SessionStore } from './session.store';
+import type { StorageServiceContract } from '../../common/contracts';
+import type { SessionState } from '../../common/types/session.types';
 
 /**
- * Registry of the live nights, keyed by `session_id`.
+ * Registry of live nights, keyed by `session_id`.
  *
- * Nights run in parallel (Problem Statement §6: "several of your nights run
- * at the same time") and are fully isolated. This registry is the single
- * place that keeps them apart.
+ * Nights run in parallel (PS §6) and are fully isolated. This registry is the
+ * single place that keeps them apart. No database, no Redis.
  */
 @Injectable()
-export class StorageService {
-  private readonly sessions = new Map<string, SessionStore>();
+export class StorageService implements StorageServiceContract {
+  private readonly sessions = new Map<string, SessionState>();
 
-  /** The store of `sessionId`, created on first use. */
-  getOrCreate(sessionId: string): SessionStore {
-    let store = this.sessions.get(sessionId);
-
-    if (!store) {
-      store = new SessionStore();
-      this.sessions.set(sessionId, store);
-    }
-
-    return store;
-  }
-
-  /** The store of `sessionId`, if the night already exists. */
-  get(sessionId: string): SessionStore | undefined {
+  get(sessionId: string): SessionState | undefined {
     return this.sessions.get(sessionId);
   }
 
-  /** True when the night has been started. */
+  create(sessionId: string, initial: SessionState): SessionState {
+    if (this.sessions.has(sessionId)) {
+      throw new Error(`Session already exists: ${sessionId}`);
+    }
+
+    this.sessions.set(sessionId, initial);
+    return initial;
+  }
+
   has(sessionId: string): boolean {
     return this.sessions.has(sessionId);
   }
 
-  /** Drops a night and everything it holds. */
   remove(sessionId: string): void {
     this.sessions.delete(sessionId);
   }
 
-  /** The number of live nights. */
   get size(): number {
     return this.sessions.size;
   }

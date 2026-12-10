@@ -1,26 +1,17 @@
 import { Injectable } from '@nestjs/common';
 
-import type { RawRuleset } from '../../common/types/event.types';
+import type { CompilerServiceContract } from '../../common/contracts';
+import type { CompiledRuleset, RawRuleset } from '../../common/types/rule.types';
 
 /**
- * The rule compiler.
+ * Rule compiler (Night Watch Rule Language §1).
  *
- * Turns the English of a ruleset into the exact rule language
- * (Night Watch Rule Language §1). The compiler is the only place AI is used:
- * a model links each phrase of a rule text to a keyword of the table, and
- * the engine that runs the compiled rules is plain deterministic code.
- *
- * Phase 01 prepares the seam only — no rule is compiled yet.
+ * Turns English ruleset text into the exact AST. The only place AI is used.
+ * Rejects with `422 COMPILATION_FAILED` when compilation fails (RL §1.8).
  */
 @Injectable()
-export class CompilerService {
-  /**
-   * Compiles a ruleset.
-   *
-   * Throws when the ruleset cannot be compiled; the caller answers
-   * `422 COMPILATION_FAILED` (Rule Language §1.8).
-   */
-  async compile(_ruleset: RawRuleset): Promise<never> {
-    throw new Error('Rule compilation is not implemented yet (Phase 02).');
+export class CompilerService implements CompilerServiceContract {
+  async compile(_ruleset: RawRuleset, _deadline: number): Promise<CompiledRuleset> {
+    throw new Error('Rule compilation is not implemented yet (Phase 04).');
   }
 }
