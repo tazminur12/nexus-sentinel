@@ -9,6 +9,7 @@
 You are a senior NestJS engineer implementing a deterministic banking rule enforcement API. Read this entire file before editing. Inspect existing code and Git status; preserve teammates' changes. Phase 01 is complete and pushed; do not scaffold again. Do not claim tests or deployment succeeded without executing them. Implement the assigned phase, run checks, report changes, failures and remaining work. Do not silently invent official requirements.
 
 ## 2. Source of truth
+<<<<<<< Updated upstream
  
 Read `reference/Night_Watch_Problem_Statement.pdf` (PS), `reference/Night_Watch_Rule_Language.pdf` (RL), `reference/Night_Watch_Night_0.json` and participant guidelines if available. Official documents override this guide; Night 0 is a practice fixture, not production logic. If PDF reading is unavailable, use `pdftotext -layout` locally. This guide summarizes the two PDFs and the fixture. Resolve ambiguous semantics explicitly with both teammates; never claim a design assumption is an official rule.
 
@@ -57,6 +58,56 @@ reference/            (three original files)
 AGENTS.md, README.md, .env.example
 ```
 
+=======
+
+Read `reference/Night_Watch_Problem_Statement.pdf` (PS), `reference/Night_Watch_Rule_Language.pdf` (RL), `reference/Night_Watch_Night_0.json` and participant guidelines if available. Official documents override this guide; Night 0 is a practice fixture, not production logic. If PDF reading is unavailable, use `pdftotext -layout` locally. This guide summarizes the two PDFs and the fixture. Resolve ambiguous semantics explicitly with both teammates; never claim a design assumption is an official rule.
+
+## 3. Goal and non-goals
+
+Build a public HTTPS service that receives synthetic banking events, restores sequence order, compiles spoken English rules, evaluates them exactly, maintains session-local balances/history/holds/freezes and returns synchronous JSON.
+
+Do not create fraud policies or optimize by declining everything. No frontend, authentication, callbacks, polling, Prisma, PostgreSQL, SQLite, Redis, BullMQ or microservices. Use NestJS + Fastify, strict TypeScript, CommonJS, npm, OpenAI SDK, Ajv/custom validation, Jest, in-memory Map, single production instance. OpenAI only for rule compilation, never for per-transaction decisions. Keep API keys server-side, never log or commit them. In-memory state is lost on restart; avoid redeploys and autoscaling during evaluation.
+
+## 4. Team ownership and Git
+
+| Owner | Modules | Phases |
+| --- | --- | --- |
+| Tanim | compiler, rules, features, decide, infrastructure/openai, app bootstrap | 04, 05, 06; integration/deployment |
+| Member 02 | validation, sessions, sequencer, ledger, infrastructure/storage | 03, 09, 07, 08 |
+| Both | shared types, contracts, tests, integration | 02, 10, 11, 12 |
+
+Before branching, agree on and commit shared types and method signatures to `main`. Both pull the same commit. Tanim uses `feature/ai-decision-engine`; Member 02 uses `feature/core-banking-engine`. Work only in owned modules and tests; coordinate common files and package changes. Commit small changes, push branches, merge after review; never force-push or overwrite another member's work. Integrate early using mocks conforming to the shared interfaces. Do not wait until all phases are complete to test integration.
+
+### Current repository state
+
+Phase 01 is on `main` and pushed to `origin`. Verified on a clean checkout:
+
+| Check | Result |
+| --- | --- |
+| `npm run build` | pass |
+| `npm run lint` | pass — 0 warnings, 0 errors |
+| `npm test` | pass — 5 suites, 26 tests |
+| `npm run test:e2e` | pass — 1 suite, 2 tests |
+| `GET /health` | HTTP 200 `{"status":"ok"}`, live-checked on `0.0.0.0` |
+
+What exists today:
+
+```
+src/
+  main.ts, app.module.ts
+  config/app.config.ts, configuration.ts
+  common/{constants,types,utils,filters}/
+  infrastructure/{openai,storage}/
+  modules/{health,decide,compiler,rules,features,sessions,sequencer,ledger,validation}/
+test/
+  health.e2e-spec.ts, jest-e2e.json
+docs/
+  ARCHITECTURE.md, IMPLEMENTATION_PLAN.md
+reference/            (three original files)
+AGENTS.md, README.md, .env.example
+```
+
+>>>>>>> Stashed changes
 Routes implemented: `GET /health` (working) and `POST /decide` (route exists, handler throws — Phase 02 wires it).
 
 Not yet created — referenced by later phases, absent from the repo today:
