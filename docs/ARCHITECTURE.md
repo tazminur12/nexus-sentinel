@@ -282,11 +282,10 @@ arrive per night inside `SESSION_START.config` and `RULES_UPDATE`.
 
 ## 12. Current state
 
-Phase 01 foundation, Phase 02 shared contracts, and Phase 04 hybrid rule
-compiler are in place. See `docs/SHARED_CONTRACTS.md` for the handshake and
-`src/modules/compiler/` for the knowledge registry + OpenAI structured AST
-pipeline.
+Phase 01 foundation, Phase 02 shared contracts, Phase 04 hybrid rule compiler,
+and Phase 05 deterministic rule evaluator are in place. See
+`docs/SHARED_CONTRACTS.md` and `src/modules/rules/`.
 
 `GET /health` answers `{"status":"ok"}`. Validation, sessions, sequencer,
-ledger, features, rules evaluation and `/decide` wiring still **throw** until
-their owning phases land.
+ledger, features and `/decide` wiring still **throw** until their owning
+phases land.
