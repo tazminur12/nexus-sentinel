@@ -112,7 +112,9 @@ Do not redeploy after the submission lock.
 | Live OpenAI novel rules | pass (~4.5s compile, &lt; 8s) |
 | Schema enum budget | fixed (was &gt;1000 → OpenAI 400) |
 
-Production Night 0 / URL: fill after deploy verification (see final report).
+**Public HTTPS (verified):** https://nexus-sentinel-api-production.up.railway.app  
+
+Production Night 0 practice (2026-12-10): **7/7**, 0 timeouts, max latency ~605 ms (not an official score).
 
 ## Known limitations
 

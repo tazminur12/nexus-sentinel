@@ -1,6 +1,6 @@
 {
   "night": "P-03",
-  "baseUrl": "http://127.0.0.1:3000",
+  "baseUrl": "https://nexus-sentinel-api-production.up.railway.app",
   "totalDeliveries": 7,
   "passed": 7,
   "failed": 0,
@@ -8,23 +8,23 @@
   "errorCodeAccuracy": null,
   "overallAccuracy": 1,
   "latenciesMs": [
-    18.85,
-    2.59,
-    55.16,
-    3.72,
-    2.82,
-    2.33,
-    0.96
+    295.51,
+    252.19,
+    288.85,
+    235.7,
+    243.36,
+    605.17,
+    249.07
   ],
-  "p50Ms": 2.82,
-  "p95Ms": 55.16,
-  "maxMs": 55.16,
+  "p50Ms": 252.19,
+  "p95Ms": 605.17,
+  "maxMs": 605.17,
   "deliveries": [
     {
       "seq": 1,
       "type": "SESSION_START",
       "pass": true,
-      "latencyMs": 18.85,
+      "latencyMs": 295.51,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -50,7 +50,7 @@
       "seq": 2,
       "type": "LOGIN",
       "pass": true,
-      "latencyMs": 2.59,
+      "latencyMs": 252.19,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -76,7 +76,7 @@
       "seq": 4,
       "type": "SIM_SWAP",
       "pass": true,
-      "latencyMs": 55.16,
+      "latencyMs": 288.85,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -102,7 +102,7 @@
       "seq": 3,
       "type": "LOGIN",
       "pass": true,
-      "latencyMs": 3.72,
+      "latencyMs": 235.7,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -128,7 +128,7 @@
       "seq": 5,
       "type": "RULES_UPDATE",
       "pass": true,
-      "latencyMs": 2.82,
+      "latencyMs": 243.36,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -154,7 +154,7 @@
       "seq": 6,
       "type": "TRANSFER",
       "pass": true,
-      "latencyMs": 2.33,
+      "latencyMs": 605.17,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -200,7 +200,7 @@
       "seq": 7,
       "type": "SESSION_END",
       "pass": true,
-      "latencyMs": 0.96,
+      "latencyMs": 249.07,
       "timedOut": false,
       "expectedStatus": 200,
       "actualStatus": 200,
@@ -223,5 +223,5 @@
       }
     }
   ],
-  "generatedAt": "2026-12-10T14:10:51.757Z"
+  "generatedAt": "2026-12-10T14:19:02.545Z"
 }

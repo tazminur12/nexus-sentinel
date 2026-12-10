@@ -158,6 +158,18 @@ No production pipeline defects required code changes to match Night 0 expected b
 | Build / lint / unit / E2E | Green |
 | Sub-8s latency under burst ~30 | Met locally |
 | Secrets | Keep `OPENAI_API_KEY` server-side; `.env` not committed |
-| Deploy / public HTTPS / submission | **Phase 12** |
+| Deploy / public HTTPS / submission | See Phase 12 below |
 
-Phase 11 complete for local QA. Proceed to Phase 12 for public HTTPS, production verification, and submission packaging.
+## Phase 12 — production verification (actual)
+
+| Check | Result |
+| --- | --- |
+| Base URL | `https://nexus-sentinel-api-production.up.railway.app` |
+| `GET /health` | HTTP 200 `{"status":"ok"}` |
+| Night 0 practice vs HTTPS | **7/7**, 0 timeouts, accuracy 100%, max ~605 ms |
+| Production bench (burst 15) | 0 errors, 0 over 8s; concurrent 8 sessions OK |
+| Deployed commit | `95586cd8d32ef59818817ccc5711ae90548c1698` (pinned) |
+| Live OpenAI (local suite) | novel rules pass; compile ~4.5s &lt; 8s |
+| Schema defect fixed | OpenAI enum budget (was 1010 → 400); ops validated post-response |
+
+Not an official contest score. Keep single replica; avoid redeploys during the 48h evaluation window.
