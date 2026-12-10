@@ -1,0 +1,269 @@
+{
+  "baseUrl": "http://127.0.0.1:3000",
+  "generatedAt": "2026-12-10T14:10:52.838Z",
+  "coldStartHealthMs": 22.63,
+  "concurrentSessions": 8,
+  "concurrentWallMs": 6.23,
+  "burstSize": 30,
+  "burstWallMs": 15.09,
+  "gapWaitMs": 152.1,
+  "decideCount": 41,
+  "errorCount": 0,
+  "over8sCount": 0,
+  "latencyMs": {
+    "p50": 0.45,
+    "p95": 4.7,
+    "max": 152.1
+  },
+  "memoryRssMb": 265.93,
+  "memoryHeapUsedMb": 138.34,
+  "samples": [
+    {
+      "label": "compile_empty_rules",
+      "ms": 2.88,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "txn_login",
+      "ms": 1.31,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_0",
+      "ms": 3.7,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_1",
+      "ms": 3.79,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_2",
+      "ms": 3.86,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_3",
+      "ms": 3.87,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_4",
+      "ms": 3.85,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_5",
+      "ms": 4.58,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_6",
+      "ms": 4.7,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "concurrent_start_7",
+      "ms": 4.9,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_2",
+      "ms": 0.65,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_3",
+      "ms": 0.91,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_4",
+      "ms": 0.49,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_5",
+      "ms": 0.47,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_6",
+      "ms": 0.44,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_7",
+      "ms": 0.41,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_8",
+      "ms": 0.47,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_9",
+      "ms": 0.49,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_10",
+      "ms": 0.45,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_11",
+      "ms": 0.45,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_12",
+      "ms": 0.44,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_13",
+      "ms": 0.41,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_14",
+      "ms": 0.43,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_15",
+      "ms": 0.4,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_16",
+      "ms": 0.37,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_17",
+      "ms": 0.41,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_18",
+      "ms": 0.46,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_19",
+      "ms": 0.41,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_20",
+      "ms": 0.39,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_21",
+      "ms": 0.38,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_22",
+      "ms": 0.41,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_23",
+      "ms": 0.42,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_24",
+      "ms": 0.38,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_25",
+      "ms": 0.47,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_26",
+      "ms": 0.38,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_27",
+      "ms": 0.4,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_28",
+      "ms": 0.44,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_29",
+      "ms": 0.45,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_30",
+      "ms": 0.45,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "burst_txn_31",
+      "ms": 0.43,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "label": "gap_wait_future_seq",
+      "ms": 152.1,
+      "status": 200,
+      "ok": true
+    }
+  ],
+  "note": "Local bench only — not an official Night Watch score."
+}

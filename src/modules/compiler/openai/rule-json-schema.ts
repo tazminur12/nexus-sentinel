@@ -1,10 +1,14 @@
 import { MONEY_DECISIONS, RULE_REASONS } from '../../../common/constants/enums';
-import { RULE_OPERATORS } from '../../../common/types/rule.types';
 import { MAX_CONDITION_DEPTH } from '../validate/ast-schema';
 
 /**
  * OpenAI strict JSON Schema with conditions unrolled to max depth 5.
  * Strict structured outputs reject recursive $ref, so we expand levels.
+ *
+ * OpenAI structured outputs cap total enum values per schema at 1000.
+ * Unrolling depth-5 conditions would multiply `op` enums past that limit,
+ * so operators/facts stay plain strings here and Ajv/semantic validation
+ * enforces the official operator set after the model responds.
  */
 export function buildStrictOpenAiRuleSchema(): Record<string, unknown> {
   let condition: Record<string, unknown> = leafConditionSchema();
@@ -69,7 +73,7 @@ function leafConditionSchema(): Record<string, unknown> {
     required: ['fact', 'op', 'value'],
     properties: {
       fact: { type: 'string' },
-      op: { type: 'string', enum: [...RULE_OPERATORS] },
+      op: { type: 'string' },
       value: {
         anyOf: [
           { type: 'string' },

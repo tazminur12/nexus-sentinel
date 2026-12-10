@@ -1,0 +1,227 @@
+{
+  "night": "P-03",
+  "baseUrl": "http://127.0.0.1:3000",
+  "totalDeliveries": 7,
+  "passed": 7,
+  "failed": 0,
+  "timeoutCount": 0,
+  "errorCodeAccuracy": null,
+  "overallAccuracy": 1,
+  "latenciesMs": [
+    18.85,
+    2.59,
+    55.16,
+    3.72,
+    2.82,
+    2.33,
+    0.96
+  ],
+  "p50Ms": 2.82,
+  "p95Ms": 55.16,
+  "maxMs": 55.16,
+  "deliveries": [
+    {
+      "seq": 1,
+      "type": "SESSION_START",
+      "pass": true,
+      "latencyMs": 18.85,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "actualBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "seq": 2,
+      "type": "LOGIN",
+      "pass": true,
+      "latencyMs": 2.59,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "actualBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "seq": 4,
+      "type": "SIM_SWAP",
+      "pass": true,
+      "latencyMs": 55.16,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "actualBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "seq": 3,
+      "type": "LOGIN",
+      "pass": true,
+      "latencyMs": 3.72,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "actualBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "seq": 5,
+      "type": "RULES_UPDATE",
+      "pass": true,
+      "latencyMs": 2.82,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "actualBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "seq": 6,
+      "type": "TRANSFER",
+      "pass": true,
+      "latencyMs": 2.33,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "ACCOUNT_TAKEOVER"
+        ],
+        "matched_rules": [
+          "R-ATO-03"
+        ],
+        "actions": [],
+        "balance_after": 65000,
+        "facts": {
+          "f.mins_since_sim_swap": 15,
+          "counterparty.is_new": true,
+          "f.out_count_10m": 0,
+          "f.failed_logins_45m": 2
+        },
+        "explanation": "HOLD by R-ATO-03 (ACCOUNT_TAKEOVER); facts: f.mins_since_sim_swap=15, counterparty.is_new=true, f.out_count_10m=0, f.failed_logins_45m=2."
+      },
+      "actualBody": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "ACCOUNT_TAKEOVER"
+        ],
+        "matched_rules": [
+          "R-ATO-03"
+        ],
+        "actions": [],
+        "balance_after": 65000,
+        "explanation": "HOLD by R-ATO-03 (ACCOUNT_TAKEOVER); facts: f.mins_since_sim_swap=15, counterparty.is_new=true, f.out_count_10m=0, f.failed_logins_45m=2.",
+        "facts": {
+          "f.mins_since_sim_swap": 15,
+          "counterparty.is_new": true,
+          "f.out_count_10m": 0,
+          "f.failed_logins_45m": 2
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "SESSION_END",
+      "pass": true,
+      "latencyMs": 0.96,
+      "timedOut": false,
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "mismatches": [],
+      "expectedBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "actualBody": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    }
+  ],
+  "generatedAt": "2026-12-10T14:10:51.757Z"
+}

@@ -1,13 +1,18 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 
-import type { HttpResult } from '../../common/types/response.types';
+import { ApiError } from '../../common/filters/api-exception.filter';
+import type {
+  DecideResponse,
+  ErrorResponse,
+} from '../../common/types/response.types';
 import { DecideService } from './decide.service';
 
 /**
  * The `/decide` endpoint (Problem Statement §5).
  *
- * Every event type uses this route; the event's `type` says which one it is.
- * Nest would default POST to 201 — the grader expects 200 on success.
+ * Success → HTTP 200 with the DecideResponse body.
+ * Graded errors → thrown as {@link ApiError} so the filter emits
+ * `{ "error": "CODE" }` with the correct status (400 / 409 / 422).
  */
 @Controller('decide')
 export class DecideController {
@@ -15,7 +20,21 @@ export class DecideController {
 
   @Post()
   @HttpCode(200)
-  decide(@Body() body: unknown): Promise<HttpResult> {
-    return this.decideService.decide(body);
+  async decide(
+    @Body() body: unknown,
+  ): Promise<DecideResponse | ErrorResponse> {
+    const result = await this.decideService.decide(body);
+
+    if (result.status !== 200) {
+      const code =
+        typeof result.body === 'object' &&
+        result.body !== null &&
+        'error' in result.body
+          ? result.body.error
+          : 'INVALID_FIELD';
+      throw new ApiError(code, result.status);
+    }
+
+    return result.body;
   }
 }

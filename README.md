@@ -1,129 +1,126 @@
 # Nexus Sentinel
 
-AI-powered dynamic banking rule enforcement engine for the **Night Watch**
-mission at RUET CSE Fest 2K27 (Byte City AI Hackathon, Mission 01).
+AI-assisted **Night Watch** banking rule enforcement API for BYTE CITY AI Hackathon (RUET CSE Fest 2K27).
 
-Team **Nexus-Aura**.
+**Team:** Nexus-Aura  
+**Stack:** NestJS + Fastify, strict TypeScript, in-memory sessions, OpenAI **only** for English→AST rule compilation.
 
-The service streams a simulated banking night at us — events arrive late,
-twice, out of order, or never — and applies the bank's live fraud rules to
-every one of them, keeping balances, holds and freezes exactly right.
+Local practice results are **not** an official competition score.
 
-## Status
+## Problem and solution
 
-**Phase 01 — Foundation.** Complete.
+The grader streams synthetic banking events (late, duplicated, out of order). The service must:
 
-| Check | Result |
-| --- | --- |
-| `npm run build` | pass |
-| `npm run lint` | pass, 0 warnings, 0 errors |
-| `npm test` | pass — 5 suites, 26 tests |
-| `npm run test:e2e` | pass — 1 suite, 2 tests |
-| `GET /health` | `200` with `{"status":"ok"}` |
+1. Validate and sequence events per session (`gap_timeout_ms`).
+2. Compile spoken English rules into the official rule AST (cache → deterministic → OpenAI).
+3. Resolve built-in facts and historical `f.*` features from pre-event state.
+4. Evaluate rules deterministically (operators, stop, priority).
+5. Apply the money ledger (holds, INTERNAL, freeze, analyst verdicts).
+6. Answer `POST /decide` synchronously within **8 seconds**.
 
-`POST /decide` is wired but intentionally unimplemented — the rule engine,
-ledger, sequencer and compiler land in Phase 02. See
-[`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
-
-## API
-
-### `GET /health`
-
-Returns `{"status":"ok"}` with HTTP 200. The grader waits up to 90 seconds for
-this before the first night, so cold starts are fine.
-
-### `POST /decide`
-
-Receives one event as JSON and returns one response as JSON. Implemented in
-Phase 02.
-
-## Getting started
-
-```bash
-npm install
-cp .env.example .env      # then fill in OPENAI_API_KEY
-npm run start:dev
-```
-
-The server binds `0.0.0.0` on `PORT` (default `3000`), so it is reachable from
-outside the machine.
-
-```bash
-curl http://localhost:3000/health
-# {"status":"ok"}
-```
-
-## Scripts
-
-| Command | Purpose |
-| --- | --- |
-| `npm run build` | Compile to `dist/` |
-| `npm run lint` | Lint `src/` and `test/` |
-| `npm test` | Unit tests |
-| `npm run test:e2e` | End-to-end tests |
-| `npm run test:cov` | Unit tests with coverage |
-| `npm run start:dev` | Watch mode |
-
-## Configuration
-
-All configuration is read from the environment via `@nestjs/config`. See
-[`.env.example`](.env.example) for the full list.
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `PORT` | `3000` | Port to bind |
-| `HOST` | `0.0.0.0` | Interface to bind |
-| `NODE_ENV` | `development` | Environment name |
-| `OPENAI_API_KEY` | *(empty)* | Key for rule compilation. Without it the service still starts and serves `/health`, but rulesets fail to compile with `422` |
-| `OPENAI_ORGANIZATION` | *(empty)* | Optional organization id |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Compilation model |
-| `OPENAI_TIMEOUT_MS` | `6000` | Per-call timeout, below the 8-second request budget |
-| `OPENAI_MAX_RETRIES` | `1` | Retries per compilation call |
-
-`.env` is gitignored and must never be committed. All secret-bearing files
-(`.env.*`, `*.pem`, `*.key`, `secrets/`) are excluded.
-
-Everything session-specific — the gap timeout, the hold capacity, the
-accounts and their balances, the rulesets — arrives from the grader per night
-and is never hardcoded.
+No fraud “policy invention”, no frontend, no database, no Redis, no auth on grader routes.
 
 ## Architecture
 
-A modular monolith: one NestJS process on the Fastify adapter, with
-in-memory state isolated per `session_id`. No database, no Redis, no queue.
-
 ```
-src/
-├── config/          typed configuration
-├── common/          constants, types, utilities, the exception filter
-├── infrastructure/  OpenAI client, in-memory session storage
-└── modules/         health, decide, validation, sessions, sequencer,
-                     ledger, features, rules, compiler
+POST /decide
+  → Validation → Sequencer (session queue / gap / cache)
+    → SESSION_START / RULES_UPDATE → Compiler
+    → Money / ACK / ANALYST_VERDICT → Ledger
+    → Features + Rules → Ledger apply → HttpResult
+GET /health → {"status":"ok"}
 ```
 
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the request flow, the
-decision pipeline, the state model and the design decisions.
+Modules: `validation`, `sessions`, `sequencer`, `ledger`, `compiler`, `features`, `rules`, `decide`, `storage` (in-memory Map).
 
-## How AI is used
+## AI compiler strategy
 
-AI compiles **rules only**. The bank's rules arrive as spoken English and can
-be replaced mid-night; a model links each phrase to a keyword of the
-published table and emits the exact rule language. The engine that runs the
-compiled rules is plain deterministic code — no model ever decides an
-individual transaction.
+- **Cache** by rule text + compiler spec version.
+- **Deterministic parser** for unambiguous official wording (Night 0 ATO texts).
+- **OpenAI structured outputs** for novel English; Ajv + semantic checks; one repair retry.
+- Never sends balances/history to the model; never uses the model for per-transaction decisions.
 
-A ruleset that cannot be compiled is answered `422 COMPILATION_FAILED`, never
-a guessed rule.
+## Deterministic evaluation
 
-## Official sources
+Lower priority first; ties by ascending Unicode ID. Skip disabled. Stop only on matching stop rules. Provisional multi-match aggregation: DECLINE > HOLD > APPROVE (PDF gap — documented).
 
-The implementation follows the official documents in `reference/`:
+## Banking state
 
-- `Night_Watch_Problem_Statement.pdf` — API contract, request and response
-  schemas, bank mechanics, scoring, timing
-- `Night_Watch_Rule_Language.pdf` — the rule language, how the desk speaks,
-  and the keyword table
-- `Night_Watch_Night_0.json` — the practice night (P-03) with the exact
-  expected response to every delivery
+Session-local balances, open holds, hourly hold capacity (Dhaka clock), freezes until night end, fraud payee set, response cache. INTERNAL APPROVE credits receiver immediately; HOLD does not.
 
-Where the code and the documents disagree, the documents win.
+## Concurrency and sequencing
+
+Per-session queues; no global mutex. Buffer future seqs; abandon missing after `gap_timeout_ms`. Exact duplicates return cached responses; payload mismatch → `409 PAYLOAD_MISMATCH`; late missing → `409 STALE_SEQ`.
+
+## Installation
+
+```bash
+npm ci
+cp .env.example .env   # set OPENAI_API_KEY — never commit .env
+npm run build
+npm run start:prod
+```
+
+Bind is `HOST` (default `0.0.0.0`) and `PORT` (host-injected in production).
+
+## Environment variables
+
+See [`.env.example`](.env.example).
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` / `HOST` | Listen address |
+| `NODE_ENV` | Use `production` in deploy |
+| `OPENAI_API_KEY` | Rule compilation only |
+| `OPENAI_MODEL` | Default `gpt-4o-mini` |
+| `OPENAI_TIMEOUT_MS` | Per-call timeout (keep &lt; 8s budget) |
+| `OPENAI_MAX_RETRIES` | SDK retries |
+| `OPENAI_ORGANIZATION` | Optional |
+
+## Testing
+
+```bash
+npm run lint
+npm test                 # includes live OpenAI when .env has a real key
+npm run test:e2e
+npm run practice -- http://127.0.0.1:3000
+npm run bench -- http://127.0.0.1:3000 30
+```
+
+Details: [`docs/TESTING.md`](docs/TESTING.md), [`docs/SPEC_AUDIT.md`](docs/SPEC_AUDIT.md).
+
+## Deployment
+
+Single instance. Dockerfile included. Example (Railway):
+
+1. Set `NODE_ENV=production`, `HOST=0.0.0.0`, OpenAI vars as secrets.
+2. Deploy one service; generate HTTPS domain.
+3. Disable unnecessary restarts/sleep; no autoscaling replicas.
+4. Verify: `curl https://<host>/health` → `{"status":"ok"}`
+5. `npm run practice -- https://<host>`
+
+Do not redeploy after the submission lock.
+
+## Verified local results (Phase 11–12)
+
+| Check | Result |
+| --- | --- |
+| Build / lint | pass |
+| Unit | 193+ (live OpenAI suite when keyed) |
+| E2E | 16 pass |
+| Night 0 practice | 7/7 local |
+| Live OpenAI novel rules | pass (~4.5s compile, &lt; 8s) |
+| Schema enum budget | fixed (was &gt;1000 → OpenAI 400) |
+
+Production Night 0 / URL: fill after deploy verification (see final report).
+
+## Known limitations
+
+- In-memory state lost on restart; single instance only.
+- Aggregation / gap-timer reset semantics are documented team choices where PDFs are silent.
+- Novel rule English depends on OpenAI availability and budget.
+- Practice accuracy ≠ official score.
+
+## Explanation video (outline)
+
+See [`docs/EXPLANATION_VIDEO_SCRIPT.md`](docs/EXPLANATION_VIDEO_SCRIPT.md).

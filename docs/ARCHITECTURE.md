@@ -282,8 +282,8 @@ arrive per night inside `SESSION_START.config` and `RULES_UPDATE`.
 
 ## 12. Current state
 
-Phases 01–02 and 04–06 (compiler, rules, features) are in place. See
-`docs/SHARED_CONTRACTS.md`, `src/modules/rules/`, and `src/modules/features/`.
+Phases 01–10 are integrated on `main`: validation, sessions, storage,
+sequencer, ledger, compiler, features, rules and `DecideService` wire
+`POST /decide` end-to-end. See `docs/SHARED_CONTRACTS.md`.
 
-`GET /health` answers `{"status":"ok"}`. Validation, sessions, sequencer,
-ledger and `/decide` wiring still **throw** until their owning phases land.
+`GET /health` and `POST /decide` are live. Practice nights: `npm run practice`.
